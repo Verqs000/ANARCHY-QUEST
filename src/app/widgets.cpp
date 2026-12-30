@@ -1,0 +1,11 @@
+#include "widgets.h"
+#include <cmath>
+namespace anarchy::ui {
+void loadFonts(float scale) {
+    S = scale; auto& io = ImGui::GetIO(); io.Fonts->Clear(); auto dir = U(windowsDir()) + "\\Fonts\\"; static const ImWchar range[] = { 0x20, 0x17F, 0x2010, 0x2026, 0 }; auto f = [&](const char* n, float s) { auto p = dir + n; ImFont* x = exists(W(p)) ? io.Fonts->AddFontFromFileTTF(p.c_str(), s * scale, nullptr, range) : nullptr; if (!x) { ImFontConfig c; c.SizePixels = std::floor(s * scale); x = io.Fonts->AddFontDefault(&c); } return x; }; fBody = f("segoeui.ttf", 17); fBold = f("seguisb.ttf", 20); fTitle = f("seguisb.ttf", 29); fSmall = f("segoeui.ttf", 15);
+}
+void style(float s) {
+    auto& t = ImGui::GetStyle(); t = ImGuiStyle(); ImGui::StyleColorsDark(); t.WindowRounding = 0; t.ChildRounding = 12; t.FrameRounding = 8; t.PopupRounding = 10; t.GrabRounding = 8; t.ScrollbarRounding = 8; t.WindowPadding = { 24, 20 }; t.FramePadding = { 14, 8 }; t.ItemSpacing = { 10, 10 }; t.CellPadding = { 8, 8 }; t.ScrollbarSize = 12; t.WindowBorderSize = 0; t.ChildBorderSize = 1; t.ScaleAllSizes(s); auto* c = t.Colors; auto set = [&](int i, ImU32 v) { c[i] = v4(v); };
+    set(ImGuiCol_WindowBg, kBg); set(ImGuiCol_ChildBg, rgb(0, 0)); set(ImGuiCol_PopupBg, kCard); set(ImGuiCol_Border, kLine); set(ImGuiCol_Text, kText); set(ImGuiCol_TextDisabled, kDim); set(ImGuiCol_Button, kCardHi); set(ImGuiCol_ButtonHovered, rgb(0x1D3A66)); set(ImGuiCol_ButtonActive, rgb(0x24477C)); set(ImGuiCol_FrameBg, kCardHi); set(ImGuiCol_FrameBgHovered, rgb(0x1D3A66)); set(ImGuiCol_FrameBgActive, rgb(0x24477C)); set(ImGuiCol_CheckMark, kBlueHi); set(ImGuiCol_Header, rgb(0x1A3560)); set(ImGuiCol_HeaderHovered, rgb(0x214273)); set(ImGuiCol_HeaderActive, rgb(0x285088)); set(ImGuiCol_TableHeaderBg, kCardHi); set(ImGuiCol_TableBorderLight, kLine); set(ImGuiCol_TableBorderStrong, kLine); set(ImGuiCol_TableRowBgAlt, rgb(0xFFFFFF, 5)); set(ImGuiCol_TitleBgActive, kCardHi); set(ImGuiCol_TitleBg, kCardHi); set(ImGuiCol_ScrollbarBg, rgb(0, 0)); set(ImGuiCol_ScrollbarGrab, rgb(0x234270)); set(ImGuiCol_ScrollbarGrabHovered, kBlue); set(ImGuiCol_ScrollbarGrabActive, kBlueHi); set(ImGuiCol_NavCursor, kBlueHi); set(ImGuiCol_SeparatorHovered, kBlue); set(ImGuiCol_TextSelectedBg, rgb(0x2F7BFF, 90)); set(ImGuiCol_ModalWindowDimBg, rgb(0x030812, 170));
+}
+}

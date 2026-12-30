@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="gg.anarchy.quest" android:versionCode="3" android:versionName="1.2.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="32" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />       <!-- which apps are installed and who signed them -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />     <!-- which app is opened during a match; granted from the PC -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />   <!-- turn USB debugging off for the match; granted from the PC -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />          <!-- put changed menu settings back; granted from the PC -->
+    <uses-permission android:name="android.permission.INTERNET" />                <!-- report to the referee -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />       <!-- notice Wi-Fi being switched off and on -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" /> <!-- find app files in Downloads; granted from the PC -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" /> <!-- the Uninstall button; the headset asks the player -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application android:label="Anarchy Quest" android:allowBackup="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <service android:name=".Guard" android:exported="false" />
+        <receiver android:name=".Boot" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
+        <!-- Answers only to the PC's debug connection, checked in code. -->
+        <provider android:name=".Door" android:authorities="gg.anarchy.quest.door" android:exported="true" />
+    </application>
+</manifest>

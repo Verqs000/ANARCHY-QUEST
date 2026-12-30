@@ -1,0 +1,32 @@
+// The window around the pages, and what several of the programs draw the same way.
+#pragma once
+#include "widgets.h"
+#include "net/client.h"
+#include <shellapi.h>
+#include <shlobj.h>
+namespace anarchy::ui {
+struct Page { const char* name; void (*draw)(); };
+inline ImU32 colorOf(net::Grade g) { return g >= net::Grade::Strong ? kBad : g == net::Grade::Look ? kWarn : g == net::Grade::Ok ? kGood : kDim; }
+inline void window(const Page* p, int n, int& page, const char* sub, bool on, const std::string& state) {
+    auto* vp = ImGui::GetMainViewport(); ImGui::SetNextWindowPos(vp->Pos); ImGui::SetNextWindowSize(vp->Size); ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { 0, 0 }); ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, 0 }); ImGui::Begin("main", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings); ImGui::PopStyleVar(2);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, v4(kSide)); ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0); ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { px(14), px(18) }); ImGui::BeginChild("side", { px(216), 0 }, ImGuiChildFlags_AlwaysUseWindowPadding); auto c = ImGui::GetCursorScreenPos(); logo({ c.x + px(20), c.y + px(20) }, px(17), kBlue); ImGui::SetCursorPos({ px(62), px(18) }); ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, { 0, 0 }); ImGui::BeginGroup(); text(fBold, kText, "Anarchy"); text(fSmall, kDim, sub); ImGui::EndGroup(); ImGui::PopStyleVar(); ImGui::Dummy({ 0, px(14) });
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, { 0, .5f }); for (int i = 0; i < n; i++) { bool sel = i == page; ImGui::PushStyleColor(ImGuiCol_Button, sel ? v4(rgb(0x173463)) : ImVec4(0, 0, 0, 0)); ImGui::PushStyleColor(ImGuiCol_Text, v4(sel ? kText : kDim)); auto q = ImGui::GetCursorScreenPos(); if (ImGui::Button(p[i].name, { ImGui::GetContentRegionAvail().x, px(38) })) page = i; if (sel) ImGui::GetWindowDrawList()->AddRectFilled({ q.x, q.y + px(9) }, { q.x + px(3), q.y + px(29) }, kBlueHi, px(2)); ImGui::PopStyleColor(2); } ImGui::PopStyleVar();
+    ImGui::SetCursorPosY(ImGui::GetWindowHeight() - px(44)); dot(on ? kGood : kDim); text(fSmall, kDim, state.c_str()); ImGui::EndChild(); ImGui::PopStyleVar(2); ImGui::PopStyleColor(); ImGui::SameLine(0, 0);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { px(26), px(20) }); ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0); ImGui::BeginChild(fmt("page%d", page).c_str(), { 0, 0 }, ImGuiChildFlags_AlwaysUseWindowPadding); ImGui::PopStyleVar(2); p[page].draw(); ImGui::EndChild(); ImGui::End();
+}
+/// One finding. Returns true when its button was pressed.
+inline bool finding(const net::Item& i, const char* action = nullptr) {
+    bool hit = false; dot(colorOf(i.grade)); text(fBody, kText, (i.name + ": " + i.verdict).c_str()); if (i.when) { ImGui::SameLine(); text(fSmall, kDim, (timeText(i.when) + " UTC").c_str()); } if (action) { ImGui::SameLine(ImGui::GetContentRegionAvail().x - px(90)); hit = ImGui::SmallButton(action); } ImGui::Indent(px(17)); wrap(kDim, i.why, fSmall); ImGui::Unindent(px(17)); return hit;
+}
+inline std::wstring desktop() { PWSTR p = nullptr; std::wstring r = dataDir(); if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Desktop, 0, nullptr, &p))) r = p; CoTaskMemFree(p); return r; }
+inline void hero(ImU32 c, bool moving, const char* head, const std::string& sub) { auto p = ImGui::GetCursorScreenPos(); auto d = ImGui::GetWindowDrawList(); ImVec2 o{ p.x + px(52), p.y + px(56) }; if (moving) { float t = (float)fmod(ImGui::GetTime(), 2.2) / 2.2f; d->AddCircle(o, px(42 + t * 14), (c & 0xFFFFFF) | (u32)((1 - t) * 120) << 24, 64, px(2)); } logo(o, px(40), c); ImGui::SetCursorPos({ px(130), px(26) }); ImGui::BeginGroup(); text(fTitle, kText, head); ImGui::PushTextWrapPos(ImGui::GetWindowWidth() - px(250)); ImGui::PushStyleColor(ImGuiCol_Text, v4(kDim)); ImGui::TextUnformatted(sub.c_str()); ImGui::PopStyleColor(); ImGui::PopTextWrapPos(); ImGui::EndGroup(); }
+/// Logging in to a referee. The same page in every player's program.
+struct LoginForm { char name[41] = "", code[600] = ""; bool loaded = false; std::string error; std::atomic<bool> busy{ false }; std::mutex m; std::thread work; ~LoginForm() { if (work.joinable()) work.join(); } };
+inline std::string linkText(const net::Link::State& s) { return !s.on ? "Not logged in" : !s.answering ? "The referee is not answering" : s.entry == "in" ? "The referee sees you" : s.entry == "waiting" ? "Waiting for the referee to let you in" : "The referee did not let you in"; }
+inline void loginPage(net::Link& link, LoginForm& f, const char* sees) {
+    title("Referee", "Log in so the referee can see that you play fair. There is no account to make: the referee's own PC is the server."); auto file = join(dataDir(), L"login.txt"); if (!f.loaded) { f.loaded = true; auto t = readText(file); auto i = t.find('\n'); snprintf(f.name, sizeof f.name, "%s", t.substr(0, i).c_str()); if (i != std::string::npos) snprintf(f.code, sizeof f.code, "%s", t.c_str() + i + 1); }
+    auto s = link.state(); std::string err; { std::lock_guard l(f.m); err = f.error; } card("hero", { 0, px(146) }); hero(!s.on ? kBlue : s.in() && s.answering ? kGood : kWarn, f.busy || s.on, f.busy ? "Logging in..." : linkText(s).c_str(), s.on ? "Your player ID is " + s.id + ". It belongs to this PC, so nobody else can log in as you." + (s.note.empty() ? "" : " " + s.note) : !err.empty() ? err : "Paste the join code from the referee and type your name."); ImGui::SetCursorPos({ ImGui::GetWindowWidth() - px(222), px(48) }); ImGui::BeginDisabled(f.busy);
+    if (s.on) { if (button("Log out", false, { px(200), px(48) })) link.logout(); } else if (button("Log in", true, { px(200), px(48) })) { std::string n = f.name, c = f.code; writeText(file, n + "\n" + c); if (f.work.joinable()) f.work.join(); f.busy = true; f.work = std::thread([&link, &f, n, c] { auto e = link.login(c, n); { std::lock_guard l(f.m); f.error = e; } f.busy = false; }); } ImGui::EndDisabled(); endCard();
+    if (!s.on) { card("in"); ImGui::BeginDisabled(f.busy); ImGui::SetNextItemWidth(px(260)); ImGui::InputTextWithHint("##n", "Your name", f.name, sizeof f.name); ImGui::SameLine(); ImGui::SetNextItemWidth(-1); ImGui::InputTextWithHint("##c", "Join code", f.code, sizeof f.code); ImGui::EndDisabled(); endCard(); } card("what"); text(fBold, kText, "What the referee sees"); wrap(kDim, sees); endCard();
+}
+}

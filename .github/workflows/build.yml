@@ -1,0 +1,26 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Get the source   # plain git: works for every kind of repository
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" .
+      - name: Build
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_RC_COMPILER=windres
+          cmake --build build -- -k 0
+      - name: Tests on real Windows
+        run: build/questtests.exe
+      - name: The released programs start
+        if: always()
+        run: |
+          foreach ($n in "AnarchyQuest", "AnarchyQuestHost") {
+            $p = Start-Process "release/$n.exe" -PassThru
+            Start-Sleep 6
+            if ($p.HasExited) { Get-Content "$env:LOCALAPPDATA/$n/last-crash.txt" -ErrorAction SilentlyContinue; throw "$n closed by itself (code $($p.ExitCode))" }
+            "window: $((Get-Process -Id $p.Id).MainWindowTitle)"
+            Stop-Process -Id $p.Id
+          }
